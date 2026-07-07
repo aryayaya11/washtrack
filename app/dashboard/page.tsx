@@ -107,7 +107,7 @@ export default function DashboardPage() {
       if (newStatus === 'siap_ambil') {
         const trackingUrl = `${window.location.origin}/pay/${o.id}`;
         const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${o.id}`;
-        const serviceLabel = SERVICE_CONFIG[o.serviceType].label;
+        const serviceLabel = SERVICE_CONFIG[o.serviceType]?.label || 'Cuci Lipat';
         const waMsg =
           `${String.fromCodePoint(0x2705)} *WashTrack — Laundry Siap Diambil!*\n\n` +
           `Halo ${o.customer}! ${String.fromCodePoint(0x1F44B)}\n` +
@@ -184,7 +184,7 @@ export default function DashboardPage() {
 
     // Fix #1: Generate unique ID based on max existing ID
     const id = generateOrderId(orders);
-    const pricePerKg = SERVICE_CONFIG[newOrder.serviceType].pricePerKg;
+    const pricePerKg = SERVICE_CONFIG[newOrder.serviceType]?.pricePerKg || 0;
     const price = weightNum * pricePerKg;
     const time = new Date().toLocaleTimeString('id', { hour: '2-digit', minute: '2-digit' });
     const order: Order = {
@@ -207,7 +207,7 @@ export default function DashboardPage() {
     const trackingUrl = `${window.location.origin}/pay/${id}`;
     const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${id}`;
 
-    const serviceLabel = SERVICE_CONFIG[order.serviceType].label;
+    const serviceLabel = SERVICE_CONFIG[order.serviceType]?.label || 'Cuci Lipat';
     const waMsg =
       `${String.fromCodePoint(0x1F4E5)} *WashTrack — Pesanan Diterima!*\n\n` +
       `Halo ${order.customer}! ${String.fromCodePoint(0x1F60A)}\n` +
@@ -460,7 +460,7 @@ export default function DashboardPage() {
                                 <span className="text-xs text-slate-500">{order.id}</span>
                                 {isDemo && <span className="text-xs px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-600 font-bold">📱 {order.phone}</span>}
                               </div>
-                              <p className="text-xs text-slate-500 truncate">{order.items} · {order.weight}kg · {SERVICE_CONFIG[order.serviceType].label} · Rp{order.price.toLocaleString('id')}</p>
+                              <p className="text-xs text-slate-500 truncate">{order.items} · {order.weight}kg · {SERVICE_CONFIG[order.serviceType]?.label ?? 'Cuci Lipat'} · Rp{order.price.toLocaleString('id')}</p>
                             </div>
                             <div className="text-right flex-shrink-0">
                               <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>{cfg.label}</span>
@@ -520,7 +520,7 @@ export default function DashboardPage() {
                                     </div>
                                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                                       <p className="text-slate-500">🧺 Layanan</p>
-                                      <p className="text-slate-800 font-bold mt-0.5 truncate">{SERVICE_CONFIG[order.serviceType].label}</p>
+                                      <p className="text-slate-800 font-bold mt-0.5 truncate">{SERVICE_CONFIG[order.serviceType]?.label ?? 'Cuci Lipat'}</p>
                                     </div>
                                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                                       <p className="text-slate-500">⏰ Masuk</p>
