@@ -18,6 +18,8 @@ export default function QRScannerCustom({ onScan }: { onScan: (code: string) => 
     let stream: MediaStream | null = null;
     let requestAnimationFrameId: number;
     let isMounted = true;
+    let lastScanTime = 0;
+    const scanInterval = 100; // Throttle to 10 scans per second to free CPU and keep preview smooth
 
     const startCamera = async () => {
       try {
@@ -59,51 +61,60 @@ export default function QRScannerCustom({ onScan }: { onScan: (code: string) => 
     };
 
     const tick = () => {
+      if (!isMounted) return;
+
       if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
-        const video = videoRef.current;
-        const canvas = canvasRef.current;
-        if (!canvas) return;
+        const now = Date.now();
+        if (now - lastScanTime >= scanInterval) {
+          const video = videoRef.current;
+          const canvas = canvasRef.current;
+          
+          if (canvas) {
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            if (ctx) {
+              lastScanTime = now;
 
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) return;
+              // 640px provides significantly better details for small/distant QR codes than 480px
+              const maxScanWidth = 640; 
+              const displayWidth = video.videoWidth;
+              const displayHeight = video.videoHeight;
+              
+              let scanWidth = displayWidth;
+              let scanHeight = displayHeight;
+              if (displayWidth > maxScanWidth) {
+                const ratio = maxScanWidth / displayWidth;
+                scanWidth = maxScanWidth;
+                scanHeight = displayHeight * ratio;
+              }
 
-        // Downscale image resolution for scanning to dramatically speed up jsQR processing
-        const maxScanWidth = 480; // 480px is optimal for speed and decoding accuracy
-        const displayWidth = video.videoWidth;
-        const displayHeight = video.videoHeight;
-        
-        let scanWidth = displayWidth;
-        let scanHeight = displayHeight;
-        if (displayWidth > maxScanWidth) {
-          const ratio = maxScanWidth / displayWidth;
-          scanWidth = maxScanWidth;
-          scanHeight = displayHeight * ratio;
-        }
+              // Resize canvas only if dimensions changed
+              if (canvas.width !== scanWidth || canvas.height !== scanHeight) {
+                canvas.width = scanWidth;
+                canvas.height = scanHeight;
+              }
 
-        // Only resize canvas if dimensions actually changed (huge performance win)
-        if (canvas.width !== scanWidth || canvas.height !== scanHeight) {
-          canvas.width = scanWidth;
-          canvas.height = scanHeight;
-        }
+              ctx.drawImage(video, 0, 0, scanWidth, scanHeight);
 
-        ctx.drawImage(video, 0, 0, scanWidth, scanHeight);
+              const imageData = ctx.getImageData(0, 0, scanWidth, scanHeight);
+              const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                inversionAttempts: 'attemptBoth',
+              });
 
-        const imageData = ctx.getImageData(0, 0, scanWidth, scanHeight);
-        const code = jsQR(imageData.data, imageData.width, imageData.height, {
-          inversionAttempts: 'attemptBoth', // Better detection in shadows or high reflection
-        });
-
-        if (code && code.data) {
-          onScanRef.current(code.data);
-          // Don't call tick again to pause scanning temporarily
-          setTimeout(() => {
-            if (isMounted) {
-              requestAnimationFrameId = requestAnimationFrame(tick);
+              if (code && code.data) {
+                onScanRef.current(code.data);
+                // Pause scanning temporarily to let the user see the result/avoid repeat alerts
+                setTimeout(() => {
+                  if (isMounted) {
+                    requestAnimationFrameId = requestAnimationFrame(tick);
+                  }
+                }, 1500);
+                return;
+              }
             }
-          }, 1500); // 1.5s delay before scanning again to prevent duplicate fires
-          return;
+          }
         }
       }
+      
       if (isMounted) {
         requestAnimationFrameId = requestAnimationFrame(tick);
       }
