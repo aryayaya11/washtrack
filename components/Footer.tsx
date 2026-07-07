@@ -25,6 +25,7 @@ export default function Footer() {
                 Daftarkan laundry Anda sekarang dan nikmati 3 bulan pertama gratis. Tidak ada risiko.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center flex-wrap">
+              <Link href="/dashboard">
                 <motion.button
                   id="footer-cta-laundry"
                   whileHover={{ scale: 1.05 }}
@@ -33,6 +34,8 @@ export default function Footer() {
                 >
                   <span className="flex items-center gap-2">Daftar sebagai Laundry <Store className="w-4 h-4" /></span>
                 </motion.button>
+              </Link>
+              <Link href="/track">
                 <motion.button
                   id="footer-cta-user"
                   whileHover={{ scale: 1.03 }}
@@ -41,6 +44,7 @@ export default function Footer() {
                 >
                   <span className="flex items-center gap-2">Daftar sebagai Pengguna <GraduationCap className="w-4 h-4" /></span>
                 </motion.button>
+              </Link>
                 <Link href="/dashboard">
                   <motion.button
                     id="footer-cta-demo"
@@ -77,24 +81,38 @@ export default function Footer() {
           {[
             {
               title: 'Produk',
-              links: ['Fitur Tracking', 'QR Code', 'Price Comparison', 'Notifikasi WA'],
+              links: [
+                { label: 'Fitur Tracking', href: '/#features' },
+                { label: 'QR Code', href: '/#features' },
+                { label: 'Price Comparison', href: '/#features' },
+                { label: 'Notifikasi WA', href: '/#features' },
+              ],
             },
             {
               title: 'Bisnis',
-              links: ['Mitra Laundry', 'Paket B2B', 'Komunitas', 'Blog'],
+              links: [
+                { label: 'Mitra Laundry', href: '/#bmc' },
+                { label: 'Business Model', href: '/#bmc' },
+                { label: 'Analisis Risiko', href: '/#risks' },
+                { label: 'Demo Dashboard', href: '/dashboard' },
+              ],
             },
             {
-              title: 'Kontak',
-              links: ['Instagram', 'TikTok', 'WhatsApp', 'Email'],
+              title: 'Lainnya',
+              links: [
+                { label: 'Lacak Pesanan', href: '/track' },
+                { label: 'Dashboard Kasir', href: '/dashboard' },
+                { label: 'Hubungi Kami', href: '/#contact' },
+              ],
             },
           ].map((col) => (
             <div key={col.title}>
               <h5 className="text-slate-800 font-bold mb-3 text-sm">{col.title}</h5>
               <ul className="space-y-2">
                 {col.links.map((link) => (
-                  <li key={link}>
-                    <Link href="#" className="text-slate-500 hover:text-cyan-600 text-sm transition-colors">
-                      {link}
+                  <li key={link.label}>
+                    <Link href={link.href} className="text-slate-500 hover:text-cyan-600 text-sm transition-colors">
+                      {link.label}
                     </Link>
                   </li>
                 ))}
@@ -105,7 +123,7 @@ export default function Footer() {
 
         <div className="pt-6 border-t border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-slate-400 text-sm">
-            © 2024 WashTrack. Inovasi Bisnis Mahasiswa Indonesia.
+            © {new Date().getFullYear()} WashTrack. Inovasi Bisnis Mahasiswa Indonesia.
           </p>
           <div className="flex items-center gap-4 text-slate-400 text-sm">
             <Link href="#" className="hover:text-cyan-600 transition-colors">Kebijakan Privasi</Link>

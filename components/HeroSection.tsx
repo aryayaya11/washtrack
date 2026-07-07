@@ -1,6 +1,7 @@
 'use client';
 
 import { motion, useScroll, useTransform } from 'framer-motion';
+import Link from 'next/link';
 import { useRef } from 'react';
 
 const stats = [
@@ -97,23 +98,27 @@ export default function HeroSection() {
           transition={{ duration: 0.7, delay: 0.35 }}
           className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16"
         >
-          <motion.button
-            id="hero-cta-primary"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.97 }}
-            className="group px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 text-white font-bold text-base shadow-xl shadow-cyan-500/30 hover:shadow-cyan-500/50 transition-shadow flex items-center gap-2"
-          >
-            Mulai Sekarang
-            <span className="group-hover:translate-x-1 transition-transform">→</span>
-          </motion.button>
-          <motion.button
-            id="hero-cta-secondary"
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            className="px-8 py-4 rounded-2xl border border-slate-200 text-slate-700 bg-white/50 hover:bg-white font-semibold text-base transition-colors flex items-center gap-2 shadow-sm"
-          >
-            <span className="text-cyan-500">▶</span> Lihat Demo
-          </motion.button>
+          <Link href="/dashboard">
+            <motion.button
+              id="hero-cta-primary"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.97 }}
+              className="group px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 text-white font-bold text-base shadow-xl shadow-cyan-500/30 hover:shadow-cyan-500/50 transition-shadow flex items-center gap-2"
+            >
+              Mulai Sekarang
+              <span className="group-hover:translate-x-1 transition-transform">→</span>
+            </motion.button>
+          </Link>
+          <Link href="/track">
+            <motion.button
+              id="hero-cta-secondary"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              className="px-8 py-4 rounded-2xl border border-slate-200 text-slate-700 bg-white/50 hover:bg-white font-semibold text-base transition-colors flex items-center gap-2 shadow-sm"
+            >
+              <span className="text-cyan-500">▶</span> Lihat Demo
+            </motion.button>
+          </Link>
         </motion.div>
 
         {/* Tracking Preview Card */}

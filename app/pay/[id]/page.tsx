@@ -3,42 +3,12 @@
 import { useState, useEffect, use } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
-
-type OrderStatus = 'diterima' | 'dicuci' | 'dikeringkan' | 'disetrika' | 'siap_ambil' | 'selesai';
-const STATUS_CONFIG: Record<OrderStatus, { label: string }> = {
-  diterima:    { label: 'Pesanan Diterima' },
-  dicuci:      { label: 'Sedang Dicuci' },
-  dikeringkan: { label: 'Sedang Dikeringkan' },
-  disetrika:   { label: 'Sedang Disetrika' },
-  siap_ambil:  { label: 'Siap Diambil' },
-  selesai:     { label: 'Selesai' },
-};
-
-const getStatusSteps = (serviceType?: string): OrderStatus[] => {
-  if (serviceType === 'setrika') {
-    return ['diterima', 'disetrika', 'siap_ambil', 'selesai'];
-  }
-  if (serviceType === 'cuci' || serviceType === 'cuci_lipat') {
-    return ['diterima', 'dicuci', 'dikeringkan', 'siap_ambil', 'selesai'];
-  }
-  return ['diterima', 'dicuci', 'dikeringkan', 'disetrika', 'siap_ambil', 'selesai'];
-};
-
-interface Order {
-  id: string;
-  qr: string;
-  customer: string;
-  phone: string;
-  items: string;
-  weight: number;
-  price: number;
-  status: OrderStatus;
-  paymentStatus: 'pending' | 'paid';
-  createdAt: string;
-  estimasi: string;
-  catatan?: string;
-  serviceType?: string;
-}
+import {
+  Order,
+  SERVICE_CONFIG, STATUS_CONFIG,
+  getStatusSteps,
+  INITIAL_ORDERS, STORAGE_KEY,
+} from '@/lib/data';
 
 export default function PaymentPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -48,17 +18,9 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const [isPaying, setIsPaying] = useState(false);
 
   useEffect(() => {
-    let saved = localStorage.getItem('washtrack_orders');
+    let saved = localStorage.getItem(STORAGE_KEY);
     if (!saved) {
-      const INITIAL_ORDERS: Order[] = [
-        { id: 'WT-001', qr: '🔲', customer: 'Budi Santoso', phone: '081234567890', items: 'Baju, Celana, Kaos', weight: 3.5, price: 17500, status: 'dicuci', paymentStatus: 'paid', createdAt: '08:30', estimasi: '14:00', catatan: 'Jangan pakai pewangi', serviceType: 'cuci_lipat' },
-        { id: 'WT-002', qr: '🔲', customer: 'Rina Dewi', phone: '082198765432', items: 'Baju + Seprai', weight: 5, price: 25000, status: 'dikeringkan', paymentStatus: 'paid', createdAt: '09:15', estimasi: '15:30', catatan: '', serviceType: 'cuci_lipat' },
-        { id: 'WT-003', qr: '🔲', customer: 'Kamu (Demo)', phone: '081218646184', items: 'Jas, Kemeja', weight: 2, price: 28000, status: 'disetrika', paymentStatus: 'paid', createdAt: '10:00', estimasi: '13:00', catatan: 'Demo WashTrack — nomormu sendiri!', serviceType: 'cuci_setrika' },
-        { id: 'WT-004', qr: '🔲', customer: 'Siti Lestari', phone: '081345678901', items: 'Baju 4 pcs', weight: 2.5, price: 12500, status: 'siap_ambil', paymentStatus: 'paid', createdAt: '07:00', estimasi: '12:00', catatan: '', serviceType: 'cuci_lipat' },
-        { id: 'WT-005', qr: '🔲', customer: 'Dian Rahma', phone: '082234567801', items: 'Bed cover, Bantal', weight: 4, price: 32000, status: 'diterima', paymentStatus: 'pending', createdAt: '11:30', estimasi: '17:00', catatan: 'Cover anak', serviceType: 'cuci_lipat' },
-        { id: 'WT-006', qr: '🔲', customer: 'Hendra Wijaya', phone: '081567890123', items: 'Baju 7 pcs, Celana 2', weight: 4.5, price: 22500, status: 'selesai', paymentStatus: 'paid', createdAt: '06:00', estimasi: '10:00', catatan: '', serviceType: 'cuci_lipat' },
-      ];
-      localStorage.setItem('washtrack_orders', JSON.stringify(INITIAL_ORDERS));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_ORDERS));
       saved = JSON.stringify(INITIAL_ORDERS);
     }
 
@@ -70,8 +32,10 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       setIsLoaded(true);
     }, 0);
 
+    // NOTE: StorageEvent only fires in OTHER tabs/windows, not the current one.
+    // For real-time sync, kasir (dashboard) and pelanggan (pay page) must be in separate tabs.
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'washtrack_orders' && e.newValue) {
+      if (e.key === STORAGE_KEY && e.newValue) {
         const parsed = JSON.parse(e.newValue) as Order[];
         const foundNew = parsed.find((o) => o.id === id) || null;
         setOrder(foundNew);
@@ -87,7 +51,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const handlePay = () => {
     setIsPaying(true);
     setTimeout(() => {
-      const saved = localStorage.getItem('washtrack_orders');
+      const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const orders = JSON.parse(saved) as Order[];
         const updatedOrders = orders.map((o) => {
@@ -96,7 +60,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           }
           return o;
         });
-        localStorage.setItem('washtrack_orders', JSON.stringify(updatedOrders));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedOrders));
         setOrder(prev => prev ? { ...prev, paymentStatus: 'paid' as const } : null);
       }
       setIsPaying(false);
@@ -139,9 +103,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
               <div className="flex justify-between mb-2.5">
                 <span className="text-slate-500 text-sm">Jenis Layanan</span>
                 <span className="font-bold text-sm">
-                  {order.serviceType === 'cuci_setrika' ? 'Cuci Setrika' : 
-                   order.serviceType === 'cuci' ? 'Cuci Saja' :
-                   order.serviceType === 'setrika' ? 'Setrika Saja' : 'Cuci Lipat'}
+                  {SERVICE_CONFIG[order.serviceType]?.label ?? 'Cuci Lipat'}
                 </span>
               </div>
               <div className="flex justify-between mb-2.5">

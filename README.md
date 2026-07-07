@@ -1,8 +1,9 @@
 # 🧺 WashTrack — Platform Tracking Laundry Real-Time & Kasir Pintar
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.2.9-black?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19.0.0-blue?style=flat-square&logo=react)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-19-blue?style=flat-square&logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.0-38bdf8?style=flat-square&logo=tailwind-css)](https://tailwindcss.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178c6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](#)
 
 **WashTrack** adalah platform pelacakan status laundry secara real-time yang dirancang khusus untuk memecahkan masalah komunikasi antara pemilik laundry (kasir) dan mahasiswa kos (pelanggan). Aplikasi ini menyederhanakan pelacakan pengerjaan pakaian mulai dari pertama kali masuk hingga siap diambil menggunakan teknologi QR Code dan notifikasi WhatsApp otomatis.
@@ -58,7 +59,7 @@ Status pakaian diproses oleh kasir selangkah demi selangkah melalui dashboard. S
 * **Cuci Saja & Cuci Lipat**: Melewati tahap penyetrikaan. Status mengalir dari `Diterima` ➔ `Dicuci` ➔ `Dikeringkan` ➔ `Siap Ambil`.
 * **Cuci Setrika**: Menjalani seluruh siklus status lengkap dari awal sampai akhir.
 
-Setiap pembaruan status kasir disinkronkan secara real-time ke halaman **Struk Pelanggan (`/pay/[id]`)** menggunakan sinkronisasi LocalStorage pintar, sehingga pelanggan dapat memantau progres cucian mereka secara instan dari kos.
+Setiap pembaruan status kasir disinkronkan secara real-time ke halaman **Struk Pelanggan (`/pay/[id]`)** menggunakan sinkronisasi LocalStorage & StorageEvent API, sehingga pelanggan dapat memantau progres cucian mereka secara instan dari kos (di tab browser terpisah).
 
 #### Tahap 3: Notifikasi Pengambilan (*Ready for Pickup*)
 1. Ketika kasir memindahkan status pesanan ke **Siap Ambil**, sistem akan membuka WhatsApp secara otomatis untuk mengirim pesan konfirmasi pengambilan ke pelanggan.
@@ -76,8 +77,9 @@ Setiap pembaruan status kasir disinkronkan secara real-time ke halaman **Struk P
 
 ### 1. 📊 Dashboard Admin Kasir (`/dashboard`)
 * **Manajemen Pesanan**: Melihat daftar semua cucian aktif, pendapatan harian, dan jumlah pakaian siap ambil.
-* **Form Pembuatan Order Realistis**: Kalkulasi total biaya secara instan berdasarkan tarif layanan dikalikan berat kg pakaian.
+* **Form Pembuatan Order Realistis**: Kalkulasi total biaya secara instan berdasarkan tarif layanan dikalikan berat kg pakaian. Dilengkapi validasi input (nomor telepon, berat, nama).
 * **Notifikasi WhatsApp Bebas Rusak (Emoji Safe)**: Menggunakan unicode dinamis (`String.fromCodePoint`) agar emoji (📥, ✅, 👔, 🏁) tetap terbaca dengan sempurna di berbagai platform/OS.
+* **6 Sub-halaman**: Dashboard, Pesanan, Scan QR, Pelanggan, Notifikasi, dan Pendapatan.
 
 ### 2. 🔍 Portal Pencarian Pelacakan (`/track`)
 * Pelanggan dapat mencari status pakaian mereka secara mandiri menggunakan kode invoice (misal: `WT-001`).
@@ -92,18 +94,62 @@ Setiap pembaruan status kasir disinkronkan secara real-time ke halaman **Struk P
 ### 4. 💳 Struk Digital & Pembayaran QRIS Simulasi (`/pay/[id]`)
 * Menampilkan visualisasi progress bar status pakaian yang hidup dan interaktif didukung animasi mikro `Framer Motion`.
 * Dilengkapi dengan simulasi tombol bayar digital (QRIS/E-Wallet).
+* Sinkronisasi status real-time dari dashboard kasir via StorageEvent API.
 
 ---
 
 ## 🛠️ Tech Stack & Arsitektur
 
-* **Framework Utama**: Next.js v16.2.9 (App Router, Turbopack) & React v19.
-* **Desain & Styling**: Tailwind CSS v4 (Sistem desain modern, warna harmonis, glassmorphism, dan transisi halus).
-* **Animasi**: Framer Motion (Menyediakan micro-animations pada status progress dan transisi halaman).
-* **Pustaka QR**: 
-  * `qrcode.react` (untuk generate SVG QR Code unik per pesanan).
-  * `jsqr` (untuk mengurai/mendekode gambar kamera menjadi kode teks).
-* **Manajemen State**: Sinkronisasi instan via `LocalStorage` & `StorageEvent` API. Memungkinkan data tersinkronisasi secara real-time apabila kasir membuka dashboard dan pelanggan membuka struk digital di tab/jendela browser yang berbeda secara bersamaan.
+| Kategori | Teknologi |
+|---|---|
+| **Framework** | Next.js v16.2.9 (App Router, Turbopack) |
+| **UI Library** | React v19 |
+| **Bahasa** | TypeScript v6 |
+| **Styling** | Tailwind CSS v4 (glassmorphism, gradients, transisi halus) |
+| **Animasi** | Framer Motion (micro-animations, page transitions) |
+| **Ikon** | Lucide React |
+| **QR Generate** | `qrcode.react` (SVG QR Code unik per pesanan) |
+| **QR Decode** | `jsqr` (decode gambar kamera → teks) |
+| **State** | LocalStorage + StorageEvent API (sinkronisasi antar tab) |
+| **Font** | Plus Jakarta Sans & Space Grotesk (via `next/font/google`) |
+
+---
+
+## 📁 Struktur Proyek
+
+```
+washtrack/
+├── app/
+│   ├── layout.tsx          # Root layout (fonts, metadata, SEO)
+│   ├── page.tsx            # Landing page (/)
+│   ├── globals.css         # Global styles & design system
+│   ├── dashboard/
+│   │   ├── layout.tsx      # Dashboard metadata
+│   │   └── page.tsx        # Dashboard kasir (/dashboard)
+│   ├── track/
+│   │   └── page.tsx        # Portal pelacakan (/track)
+│   └── pay/
+│       └── [id]/
+│           └── page.tsx    # Struk digital & tracking (/pay/[id])
+├── components/
+│   ├── Navbar.tsx          # Navigasi landing page
+│   ├── HeroSection.tsx     # Hero section + tracking preview
+│   ├── FeaturesSection.tsx # Fitur unggulan
+│   ├── BMCSection.tsx      # Business Model Canvas
+│   ├── RisksSection.tsx    # Analisis risiko & mitigasi
+│   ├── Footer.tsx          # Footer + CTA
+│   ├── QRScannerCustom.tsx # Kamera QR scanner (jsQR)
+│   └── animations.tsx      # Animasi utilities (FadeIn, HoverScale, dll)
+├── lib/
+│   └── data.ts             # Shared types, data, & utilities
+├── public/                 # Static assets
+├── next.config.ts          # Next.js configuration
+├── tsconfig.json           # TypeScript configuration
+├── tailwind.config.ts      # Tailwind CSS configuration
+├── postcss.config.mjs      # PostCSS configuration
+├── eslint.config.mjs       # ESLint configuration
+└── package.json            # Dependencies & scripts
+```
 
 ---
 
@@ -144,6 +190,7 @@ npm run build
 ---
 
 ## 💡 Panduan Mencoba Demo (Untuk Penguji)
+
 1. **Akses Dashboard**: Buka `/dashboard` di browser Anda.
 2. **Uji Notifikasi WhatsApp**:
    - Di daftar pesanan, temukan baris bertanda **"Demo Aktif — Nomor kamu sendiri!"** (Order ID: `WT-003`).
@@ -152,5 +199,21 @@ npm run build
    - Sistem akan otomatis mengarahkan ke tab WhatsApp Web/App dengan isi teks template rapi lengkap dengan emoji yang terbaca sempurna. Kirim pesan tersebut.
    - Buka tautan pelacakan yang ada di dalam pesan tersebut untuk melihat progres laundry Anda.
 3. **Uji Scanner**: Buka `/track`, aktifkan kamera, lalu scan gambar QR Code dari pesanan yang dicetak di dashboard. Anda akan langsung diarahkan ke halaman invoice yang sesuai.
+4. **Uji Sinkronisasi Real-Time**: Buka `/dashboard` di satu tab dan `/pay/WT-001` di tab lain. Update status pesanan di dashboard, lalu lihat perubahan otomatis di tab struk pelanggan.
 
 ---
+
+## 🗂️ Daftar Jenis Layanan & Tarif
+
+| Layanan | Tarif/kg | Alur Status |
+|---|---|---|
+| Cuci Setrika | Rp6.000 | Diterima → Dicuci → Dikeringkan → Disetrika → Siap Ambil |
+| Cuci Lipat | Rp5.000 | Diterima → Dicuci → Dikeringkan → Siap Ambil |
+| Cuci Saja | Rp4.000 | Diterima → Dicuci → Dikeringkan → Siap Ambil |
+| Setrika Saja | Rp3.500 | Diterima → Disetrika → Siap Ambil |
+
+---
+
+## 📄 Lisensi
+
+MIT License — Bebas digunakan untuk keperluan edukasi dan pengembangan.

@@ -56,7 +56,7 @@ export default function RisksSection() {
             <FadeIn key={risk.id} delay={i * 0.12}>
               <HoverScale scale={1.01}>
                 <div className="bg-white/80 backdrop-blur-md border border-slate-200 shadow-sm rounded-3xl p-6 md:p-8">
-                  <div className="grid md:grid-cols-2 gap-6 items-start">
+                  <div className="grid md:grid-cols-[1fr_auto_1fr] gap-6 items-start">
                     {/* Risk Side */}
                     <div className="flex items-start gap-4">
                       <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${risk.gradient} flex items-center justify-center text-2xl flex-shrink-0 shadow-lg text-white`}>
@@ -73,8 +73,8 @@ export default function RisksSection() {
                       </div>
                     </div>
 
-                    {/* Arrow */}
-                    <div className="hidden md:flex absolute left-1/2 -translate-x-1/2 items-center justify-center">
+                    {/* Arrow — visible only on desktop */}
+                    <div className="hidden md:flex items-center justify-center self-center">
                       <div className="text-2xl text-slate-300">→</div>
                     </div>
 

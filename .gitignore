@@ -23,7 +23,8 @@
 # misc
 .DS_Store
 *.pem
-/_pending_files/
+Thumbs.db
+Desktop.ini
 
 # debug
 npm-debug.log*
@@ -40,4 +41,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# AI agent config (not part of source code)
+AGENTS.md
+CLAUDE.md
+
+# development scratch & pending files
 /scratch/
+/_pending_files/

@@ -1,103 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import QRScannerCustom from '@/components/QRScannerCustom';
-
-// ── Types ─────────────────────────────────────────────────────────
-type OrderStatus = 'diterima' | 'dicuci' | 'dikeringkan' | 'disetrika' | 'siap_ambil' | 'selesai';
-type ServiceType = 'cuci_setrika' | 'cuci_lipat' | 'setrika' | 'cuci';
-
-interface Order {
-  id: string;
-  qr: string;
-  customer: string;
-  phone: string;
-  items: string;
-  weight: number;
-  price: number;
-  status: OrderStatus;
-  paymentStatus: 'pending' | 'paid';
-  createdAt: string;
-  estimasi: string;
-  catatan?: string;
-  serviceType: ServiceType;
-}
-
-const SERVICE_CONFIG: Record<ServiceType, { label: string; pricePerKg: number }> = {
-  cuci_setrika: { label: 'Cuci Setrika', pricePerKg: 6000 },
-  cuci_lipat:   { label: 'Cuci Lipat',   pricePerKg: 5000 },
-  setrika:      { label: 'Setrika Saja',  pricePerKg: 3500 },
-  cuci:         { label: 'Cuci Saja',     pricePerKg: 4000 },
-};
-
-// ── Initial data ───────────────────────────────────────────────────
-const INITIAL_ORDERS: Order[] = [
-  { id: 'WT-001', qr: '🔲', customer: 'Budi Santoso', phone: '081234567890', items: 'Baju, Celana, Kaos', weight: 3.5, price: 17500, status: 'dicuci', paymentStatus: 'paid', createdAt: '08:30', estimasi: '14:00', catatan: 'Jangan pakai pewangi', serviceType: 'cuci_lipat' },
-  { id: 'WT-002', qr: '🔲', customer: 'Rina Dewi', phone: '082198765432', items: 'Baju + Seprai', weight: 5, price: 25000, status: 'dikeringkan', paymentStatus: 'paid', createdAt: '09:15', estimasi: '15:30', catatan: '', serviceType: 'cuci_lipat' },
-  { id: 'WT-003', qr: '🔲', customer: 'Kamu (Demo)', phone: '081218646184', items: 'Jas, Kemeja', weight: 2, price: 28000, status: 'disetrika', paymentStatus: 'paid', createdAt: '10:00', estimasi: '13:00', catatan: 'Demo WashTrack — nomormu sendiri!', serviceType: 'cuci_setrika' },
-  { id: 'WT-004', qr: '🔲', customer: 'Siti Lestari', phone: '081345678901', items: 'Baju 4 pcs', weight: 2.5, price: 12500, status: 'siap_ambil', paymentStatus: 'paid', createdAt: '07:00', estimasi: '12:00', catatan: '', serviceType: 'cuci_lipat' },
-  { id: 'WT-005', qr: '🔲', customer: 'Dian Rahma', phone: '082234567801', items: 'Bed cover, Bantal', weight: 4, price: 32000, status: 'diterima', paymentStatus: 'pending', createdAt: '11:30', estimasi: '17:00', catatan: 'Cover anak', serviceType: 'cuci_lipat' },
-  { id: 'WT-006', qr: '🔲', customer: 'Hendra Wijaya', phone: '081567890123', items: 'Baju 7 pcs, Celana 2', weight: 4.5, price: 22500, status: 'selesai', paymentStatus: 'paid', createdAt: '06:00', estimasi: '10:00', catatan: '', serviceType: 'cuci_lipat' },
-];
-
-// ── WA helper: format nomor Indonesia ke format internasional ────────
-function toWANumber(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('0')) return '62' + digits.slice(1);
-  if (digits.startsWith('62')) return digits;
-  return '62' + digits;
-}
-
-function openWhatsApp(phone: string, message: string) {
-  const num = toWANumber(phone);
-  const url = `https://api.whatsapp.com/send?phone=${num}&text=${encodeURIComponent(message)}`;
-  window.open(url, '_blank');
-}
-
-// ── Status config ─────────────────────────────────────────────────
-const STATUS_CONFIG: Record<OrderStatus, { label: string; icon: string; color: string; bg: string; border: string }> = {
-  diterima:    { label: 'Diterima',    icon: '📥', color: 'text-slate-600', bg: 'bg-slate-100',   border: 'border-slate-200' },
-  dicuci:      { label: 'Dicuci',      icon: '🫧', color: 'text-blue-600',  bg: 'bg-blue-50',   border: 'border-blue-200' },
-  dikeringkan: { label: 'Dikeringkan', icon: '💨', color: 'text-orange-600',bg: 'bg-orange-50', border: 'border-orange-200' },
-  disetrika:   { label: 'Disetrika',   icon: '👔', color: 'text-violet-600',bg: 'bg-violet-50', border: 'border-violet-200' },
-  siap_ambil:  { label: 'Siap Ambil',  icon: '✅', color: 'text-green-600', bg: 'bg-green-50',  border: 'border-green-200' },
-  selesai:     { label: 'Selesai',     icon: '🏁', color: 'text-slate-500', bg: 'bg-slate-50',  border: 'border-slate-200' },
-};
-
-function getStatusSteps(serviceType: ServiceType): OrderStatus[] {
-  if (serviceType === 'setrika') {
-    return ['diterima', 'disetrika', 'siap_ambil', 'selesai'];
-  }
-  if (serviceType === 'cuci' || serviceType === 'cuci_lipat') {
-    return ['diterima', 'dicuci', 'dikeringkan', 'siap_ambil', 'selesai'];
-  }
-  return ['diterima', 'dicuci', 'dikeringkan', 'disetrika', 'siap_ambil', 'selesai'];
-}
-
-function getNextStatus(currentStatus: OrderStatus, serviceType: ServiceType): { next: OrderStatus | null; nextLabel: string } {
-  const steps = getStatusSteps(serviceType);
-  const currentIndex = steps.indexOf(currentStatus);
-  if (currentIndex === -1 || currentIndex === steps.length - 1) {
-    return { next: null, nextLabel: '' };
-  }
-  const next = steps[currentIndex + 1];
-  
-  const labels: Record<OrderStatus, string> = {
-    diterima: 'Diterima',
-    dicuci: 'Mulai Cuci',
-    dikeringkan: 'Mulai Keringkan',
-    disetrika: 'Mulai Setrika',
-    siap_ambil: 'Tandai Siap Ambil',
-    selesai: 'Konfirmasi Diambil',
-  };
-
-  return { next, nextLabel: labels[next] };
-}
-
-const STATUS_STEPS: OrderStatus[] = ['diterima', 'dicuci', 'dikeringkan', 'disetrika', 'siap_ambil', 'selesai'];
+import {
+  Order, OrderStatus, ServiceType,
+  SERVICE_CONFIG, STATUS_CONFIG,
+  getStatusSteps, getNextStatus, generateOrderId,
+  toWANumber, openWhatsApp,
+  loadOrders, saveOrders, STORAGE_KEY,
+} from '@/lib/data';
 
 // ── Sidebar items ─────────────────────────────────────────────────
 const SIDEBAR_ITEMS = [
@@ -110,7 +24,7 @@ const SIDEBAR_ITEMS = [
 ];
 
 // ── Notification log ───────────────────────────────────────────────
-const NOTIF_LOG = [
+const INITIAL_NOTIF_LOG = [
   { time: '12:01', customer: 'Siti Lestari', message: '✅ Laundry Anda siap diambil di Laundry Pak Heri!', status: 'terkirim' },
   { time: '11:42', customer: 'Andi Pratama', message: '👔 Laundry Anda sedang disetrika. Estimasi selesai 13:00.', status: 'terkirim' },
   { time: '10:05', customer: 'Rina Dewi',    message: '💨 Laundry Anda sedang dikeringkan.', status: 'terkirim' },
@@ -118,35 +32,40 @@ const NOTIF_LOG = [
   { time: '08:31', customer: 'Budi Santoso', message: '📥 Pesanan diterima. ID: WT-001', status: 'terkirim' },
 ];
 
+const STATUS_STEPS: OrderStatus[] = ['diterima', 'dicuci', 'dikeringkan', 'disetrika', 'siap_ambil', 'selesai'];
+
 export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [activePage, setActivePage] = useState('dashboard');
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'info' } | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [scannedOrder, setScannedOrder] = useState<Order | null>(null);
+  const [scannedOrderId, setScannedOrderId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<OrderStatus | 'semua'>('semua');
   const [newOrderModal, setNewOrderModal] = useState(false);
   const [newOrder, setNewOrder] = useState<{ customer: string; phone: string; items: string; weight: string; catatan: string; serviceType: ServiceType }>({ customer: '', phone: '', items: '', weight: '', catatan: '', serviceType: 'cuci_lipat' });
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [notifLog, setNotifLog] = useState(NOTIF_LOG);
+  const [notifLog, setNotifLog] = useState(INITIAL_NOTIF_LOG);
+
+  // Derive scannedOrder from orders state to avoid stale data
+  const scannedOrder = useMemo(
+    () => (scannedOrderId ? orders.find(o => o.id === scannedOrderId) ?? null : null),
+    [orders, scannedOrderId]
+  );
 
   // Sync state with localStorage
+  // NOTE: StorageEvent only fires in OTHER tabs/windows, not the current one.
+  // Same-tab sync between dashboard and /pay pages requires opening them in separate tabs.
   useEffect(() => {
-    const saved = localStorage.getItem('washtrack_orders');
-    const data = saved ? JSON.parse(saved) : INITIAL_ORDERS;
-    if (!saved) {
-      localStorage.setItem('washtrack_orders', JSON.stringify(INITIAL_ORDERS));
-    }
-    
+    const data = loadOrders();
     const timer = setTimeout(() => {
       setOrders(data);
       setIsLoaded(true);
     }, 0);
-    
+
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'washtrack_orders' && e.newValue) {
+      if (e.key === STORAGE_KEY && e.newValue) {
         setOrders(JSON.parse(e.newValue));
       }
     };
@@ -157,9 +76,10 @@ export default function DashboardPage() {
     };
   }, []);
 
+  // Persist orders to localStorage whenever they change (Fix #5: single write point)
   useEffect(() => {
     if (isLoaded) {
-      localStorage.setItem('washtrack_orders', JSON.stringify(orders));
+      saveOrders(orders);
     }
   }, [orders, isLoaded]);
 
@@ -172,7 +92,9 @@ export default function DashboardPage() {
   const totalRevenue = orders.filter(o => o.status === 'selesai').reduce((a, o) => a + o.price, 0);
   const siapAmbil = orders.filter(o => o.status === 'siap_ambil').length;
 
-  // ── Advance status ─────────────────────────────────────────────
+  // ── Dynamic date for topbar (Fix #16) ─────────────────────────
+  const todayStr = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+
   // ── Update order status ───────────────────────────────────────────
   function updateOrderStatus(id: string, newStatus: OrderStatus) {
     setOrders(prev => prev.map(o => {
@@ -185,8 +107,7 @@ export default function DashboardPage() {
       if (newStatus === 'siap_ambil') {
         const trackingUrl = `${window.location.origin}/pay/${o.id}`;
         const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${o.id}`;
-        const serviceLabel = o.serviceType ? SERVICE_CONFIG[o.serviceType].label : 'Cuci Lipat';
-        // 🟢 Kirim WA NYATA ke pelanggan
+        const serviceLabel = SERVICE_CONFIG[o.serviceType].label;
         const waMsg =
           `${String.fromCodePoint(0x2705)} *WashTrack — Laundry Siap Diambil!*\n\n` +
           `Halo ${o.customer}! ${String.fromCodePoint(0x1F44B)}\n` +
@@ -204,7 +125,6 @@ export default function DashboardPage() {
       } else if (newStatus === 'selesai') {
         showToast(`🏁 Order ${o.id} selesai — ${o.customer} sudah ambil`, 'info');
       } else {
-        // Notif update status lain (non-WA di demo ini)
         const statusMsg: Record<string, string> = {
           diterima: '📥 Laundry Anda telah diterima.',
           dicuci: '🫧 Laundry Anda sedang dicuci!',
@@ -217,7 +137,7 @@ export default function DashboardPage() {
       }
       return newO;
     }));
-    setSelectedOrder(null);
+    setSelectedOrderId(null);
   }
 
   function advanceStatus(id: string) {
@@ -228,9 +148,18 @@ export default function DashboardPage() {
     updateOrderStatus(id, next);
   }
 
+  // Fix #11: Only allow status to advance, not go backward
   function handleStatusSelect(orderId: string, newStatus: OrderStatus) {
+    const order = orders.find(o => o.id === orderId);
+    if (!order) return;
+    const steps = getStatusSteps(order.serviceType);
+    const currentIdx = steps.indexOf(order.status);
+    const newIdx = steps.indexOf(newStatus);
+    if (newIdx <= currentIdx) {
+      showToast(`⚠️ Status tidak bisa dimundurkan dari "${STATUS_CONFIG[order.status].label}"`, 'info');
+      return;
+    }
     updateOrderStatus(orderId, newStatus);
-    setScannedOrder(prev => prev && prev.id === orderId ? { ...prev, status: newStatus } : prev);
   }
 
   function showToast(msg: string, type: 'success' | 'info') {
@@ -238,36 +167,47 @@ export default function DashboardPage() {
     setTimeout(() => setToast(null), 3500);
   }
 
-  // ── Add new order ──────────────────────────────────────────────
+  // ── Add new order (Fix #1: use generateOrderId, Fix #5: no manual localStorage write, Fix #20: validation) ──
   function handleAddOrder(e: React.FormEvent) {
     e.preventDefault();
-    const id = `WT-${String(orders.length + 1).padStart(3, '0')}`;
+
+    // Fix #20: Basic validation
+    const trimmedCustomer = newOrder.customer.trim();
+    const trimmedPhone = newOrder.phone.trim();
+    const trimmedItems = newOrder.items.trim();
+    const weightNum = parseFloat(newOrder.weight);
+
+    if (!trimmedCustomer) { showToast('Nama pelanggan tidak boleh kosong', 'info'); return; }
+    if (!/^0\d{9,13}$/.test(trimmedPhone)) { showToast('Nomor telepon harus format 08xxxxxxxxxx (10-14 digit)', 'info'); return; }
+    if (!trimmedItems) { showToast('Item laundry tidak boleh kosong', 'info'); return; }
+    if (!weightNum || weightNum <= 0) { showToast('Berat harus lebih dari 0 kg', 'info'); return; }
+
+    // Fix #1: Generate unique ID based on max existing ID
+    const id = generateOrderId(orders);
     const pricePerKg = SERVICE_CONFIG[newOrder.serviceType].pricePerKg;
-    const price = parseFloat(newOrder.weight || '0') * pricePerKg;
+    const price = weightNum * pricePerKg;
     const time = new Date().toLocaleTimeString('id', { hour: '2-digit', minute: '2-digit' });
     const order: Order = {
-      id: id, qr: '🔲',
-      customer: newOrder.customer,
-      phone: newOrder.phone,
-      items: newOrder.items,
-      weight: parseFloat(newOrder.weight) || 0,
+      id, qr: '🔲',
+      customer: trimmedCustomer,
+      phone: trimmedPhone,
+      items: trimmedItems,
+      weight: weightNum,
       price,
       status: 'diterima',
       paymentStatus: 'pending',
       createdAt: time,
       estimasi: '+ 1 hari',
-      catatan: newOrder.catatan,
+      catatan: newOrder.catatan.trim(),
       serviceType: newOrder.serviceType,
     };
-    const updatedOrders = [order, ...orders];
-    setOrders(updatedOrders);
-    localStorage.setItem('washtrack_orders', JSON.stringify(updatedOrders));
+    // Fix #5: Only use setOrders — the useEffect will persist to localStorage automatically
+    setOrders(prev => [order, ...prev]);
 
     const trackingUrl = `${window.location.origin}/pay/${id}`;
     const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${id}`;
-    
+
     const serviceLabel = SERVICE_CONFIG[order.serviceType].label;
-    // 🟢 Kirim WA NYATA — konfirmasi penerimaan order
     const waMsg =
       `${String.fromCodePoint(0x1F4E5)} *WashTrack — Pesanan Diterima!*\n\n` +
       `Halo ${order.customer}! ${String.fromCodePoint(0x1F60A)}\n` +
@@ -289,21 +229,22 @@ export default function DashboardPage() {
     setNewOrder({ customer: '', phone: '', items: '', weight: '', catatan: '', serviceType: 'cuci_lipat' });
   }
 
-  // ── Simulate QR scan (Fallback) ─────────────────────────────────
+  // ── Simulate QR scan (Fallback) — Fix #12: handle empty active orders ──
   function simulateScan() {
     setScanning(true);
     setTimeout(() => {
       const active = orders.filter(o => o.status !== 'selesai');
-      const picked = active[Math.floor(Math.random() * active.length)];
-      setScannedOrder(picked || null);
-      setScanning(false);
-      if (picked) {
-        showToast(`Berhasil mendeteksi (Simulasi): ${picked.id}`, 'success');
+      if (active.length === 0) {
+        setScanning(false);
+        showToast('Tidak ada order aktif untuk disimulasikan', 'info');
+        return;
       }
+      const picked = active[Math.floor(Math.random() * active.length)];
+      setScannedOrderId(picked.id);
+      setScanning(false);
+      showToast(`Berhasil mendeteksi (Simulasi): ${picked.id}`, 'success');
     }, 1500);
   }
-
-  // ── No longer need simulateScan as we use real scanner ──
 
   const filteredOrders = filterStatus === 'semua' ? orders : orders.filter(o => o.status === filterStatus);
 
@@ -373,7 +314,8 @@ export default function DashboardPage() {
               <h1 className="font-bold text-slate-800 text-sm md:text-base capitalize">
                 {SIDEBAR_ITEMS.find(s => s.id === activePage)?.icon} {SIDEBAR_ITEMS.find(s => s.id === activePage)?.label}
               </h1>
-              <p className="text-xs text-slate-500 font-medium">Senin, 23 Jun 2026</p>
+              {/* Fix #16: Dynamic date */}
+              <p className="text-xs text-slate-500 font-medium">{todayStr}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 md:gap-3">
@@ -423,7 +365,7 @@ export default function DashboardPage() {
                       return (
                         <button
                           key={order.id}
-                          onClick={() => { setSelectedOrder(order); setActivePage('orders'); }}
+                          onClick={() => { setSelectedOrderId(order.id); setActivePage('orders'); }}
                           className="w-full flex items-center gap-3 px-5 py-3.5 hover:bg-slate-50 transition-colors text-left"
                         >
                           <span className="text-lg">{cfg.icon}</span>
@@ -486,7 +428,7 @@ export default function DashboardPage() {
                   <AnimatePresence>
                     {filteredOrders.map(order => {
                       const cfg = STATUS_CONFIG[order.status];
-                      const isSelected = selectedOrder?.id === order.id;
+                      const isSelected = selectedOrderId === order.id;
                       const isDemo = order.phone === '081218646184';
                       return (
                         <motion.div
@@ -502,7 +444,7 @@ export default function DashboardPage() {
                               ? 'border-orange-200 bg-orange-50 shadow-sm shadow-orange-500/10'
                               : 'border-slate-200 bg-white hover:border-slate-300 shadow-sm'
                           }`}
-                          onClick={() => setSelectedOrder(isSelected ? null : order)}
+                          onClick={() => setSelectedOrderId(isSelected ? null : order.id)}
                         >
                           {isDemo && (
                             <div className="px-4 pt-3 pb-0 flex items-center gap-2">
@@ -518,7 +460,7 @@ export default function DashboardPage() {
                                 <span className="text-xs text-slate-500">{order.id}</span>
                                 {isDemo && <span className="text-xs px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-600 font-bold">📱 {order.phone}</span>}
                               </div>
-                              <p className="text-xs text-slate-500 truncate">{order.items} · {order.weight}kg · {order.serviceType ? SERVICE_CONFIG[order.serviceType].label : 'Cuci Lipat'} · Rp{order.price.toLocaleString('id')}</p>
+                              <p className="text-xs text-slate-500 truncate">{order.items} · {order.weight}kg · {SERVICE_CONFIG[order.serviceType].label} · Rp{order.price.toLocaleString('id')}</p>
                             </div>
                             <div className="text-right flex-shrink-0">
                               <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>{cfg.label}</span>
@@ -578,7 +520,7 @@ export default function DashboardPage() {
                                     </div>
                                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                                       <p className="text-slate-500">🧺 Layanan</p>
-                                      <p className="text-slate-800 font-bold mt-0.5 truncate">{order.serviceType ? SERVICE_CONFIG[order.serviceType].label : 'Cuci Lipat'}</p>
+                                      <p className="text-slate-800 font-bold mt-0.5 truncate">{SERVICE_CONFIG[order.serviceType].label}</p>
                                     </div>
                                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                                       <p className="text-slate-500">⏰ Masuk</p>
@@ -654,7 +596,7 @@ export default function DashboardPage() {
                           const active = orders.filter(o => o.status !== 'selesai');
                           const found = active.find(o => o.id === code);
                           if (found) {
-                            setScannedOrder(found);
+                            setScannedOrderId(found.id);
                             showToast(`Berhasil mendeteksi: ${code}`, 'success');
                           } else {
                             showToast(`Order ${code} tidak ditemukan atau sudah selesai`, 'info');
@@ -687,7 +629,7 @@ export default function DashboardPage() {
                           <span>✅</span> Order Ditemukan: {scannedOrder.id}
                         </p>
                         <button
-                          onClick={() => setScannedOrder(null)}
+                          onClick={() => setScannedOrderId(null)}
                           className="w-6 h-6 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center text-xs font-bold transition-all"
                         >
                           ✕
@@ -711,19 +653,27 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
+                      {/* Fix #11: Only allow forward status changes */}
                       <div className="pt-2">
-                        <p className="text-slate-700 font-bold text-xs mb-3 text-left">Pilih Status Baru (Update Langkah):</p>
+                        <p className="text-slate-700 font-bold text-xs mb-3 text-left">Pilih Status Baru (Hanya Maju):</p>
                         <div className="grid grid-cols-2 gap-2">
                           {getStatusSteps(scannedOrder.serviceType).map(step => {
                             const isCurrent = scannedOrder.status === step;
+                            const steps = getStatusSteps(scannedOrder.serviceType);
+                            const currentIdx = steps.indexOf(scannedOrder.status);
+                            const stepIdx = steps.indexOf(step);
+                            const isPast = stepIdx < currentIdx;
                             const cfg = STATUS_CONFIG[step];
                             return (
                               <button
                                 key={step}
                                 onClick={() => handleStatusSelect(scannedOrder.id, step)}
+                                disabled={isPast || isCurrent}
                                 className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs font-bold border transition-all ${
                                   isCurrent
                                     ? 'bg-cyan-500 text-white border-cyan-500 shadow-md shadow-cyan-500/20 scale-[1.02]'
+                                    : isPast
+                                    ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed'
                                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-[0.98]'
                                 }`}
                               >
@@ -802,7 +752,7 @@ export default function DashboardPage() {
                   {[
                     { label: 'Pendapatan Hari Ini', value: `Rp${totalRevenue.toLocaleString('id')}`, icon: '📅', color: 'from-green-500 to-emerald-600' },
                     { label: 'Total Transaksi', value: `${orders.length} order`, icon: '🧾', color: 'from-indigo-500 to-purple-600' },
-                    { label: 'Rata-rata/Order', value: `Rp${Math.round(orders.reduce((a,o) => a + o.price, 0) / orders.length).toLocaleString('id')}`, icon: '📈', color: 'from-orange-500 to-pink-600' },
+                    { label: 'Rata-rata/Order', value: `Rp${orders.length > 0 ? Math.round(orders.reduce((a,o) => a + o.price, 0) / orders.length).toLocaleString('id') : '0'}`, icon: '📈', color: 'from-orange-500 to-pink-600' },
                   ].map(s => (
                     <div key={s.label} className="p-5 rounded-2xl bg-white border border-slate-100 shadow-sm">
                       <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${s.color} flex items-center justify-center text-xl mb-3`}>{s.icon}</div>
@@ -877,6 +827,7 @@ export default function DashboardPage() {
                       onChange={e => setNewOrder(prev => ({ ...prev, [field.key]: e.target.value }))}
                       required={field.key !== 'catatan'}
                       step={field.key === 'weight' ? '0.5' : undefined}
+                      min={field.key === 'weight' ? '0.5' : undefined}
                       className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:border-cyan-500/50 focus:bg-white focus:ring-2 focus:ring-cyan-500/10 transition-all"
                     />
 

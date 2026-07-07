@@ -8,6 +8,7 @@ import QRScannerCustom from '@/components/QRScannerCustom';
 
 export default function TrackingPortal() {
   const [invoice, setInvoice] = useState('');
+  // Using a ref-like pattern: loading state resets naturally when component remounts (e.g., browser Back)
   const [isLoading, setIsLoading] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const router = useRouter();
