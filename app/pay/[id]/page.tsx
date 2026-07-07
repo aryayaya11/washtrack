@@ -125,7 +125,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             <div className="bg-slate-50 p-5 rounded-2xl mb-6 border border-slate-100 flex flex-col items-center">
               <p className="text-slate-500 font-bold text-xs mb-3 text-center">QR Code Pesanan Anda</p>
               <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-center">
-                <QRCodeSVG value={order.id} size={120} />
+                <QRCodeSVG value={order.id} size={120} includeMargin={true} />
               </div>
               <p className="text-slate-400 text-[10px] mt-2.5 text-center leading-normal">
                 Tunjukkan QR Code ini kepada kasir saat mengambil laundry Anda

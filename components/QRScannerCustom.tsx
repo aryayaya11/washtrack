@@ -23,7 +23,13 @@ export default function QRScannerCustom({ onScan }: { onScan: (code: string) => 
 
     const startCamera = async () => {
       try {
-        const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'environment',
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        });
         if (!isMounted) {
           mediaStream.getTracks().forEach((track) => track.stop());
           return;
@@ -32,7 +38,12 @@ export default function QRScannerCustom({ onScan }: { onScan: (code: string) => 
       } catch {
         // Fallback to any camera if environment camera fails
         try {
-          const fallbackStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const fallbackStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            }
+          });
           if (!isMounted) {
             fallbackStream.getTracks().forEach((track) => track.stop());
             return;
@@ -63,60 +74,80 @@ export default function QRScannerCustom({ onScan }: { onScan: (code: string) => 
     const tick = () => {
       if (!isMounted) return;
 
-      if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
-        const now = Date.now();
-        if (now - lastScanTime >= scanInterval) {
-          const video = videoRef.current;
-          const canvas = canvasRef.current;
-          
-          if (canvas) {
-            const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            if (ctx) {
-              lastScanTime = now;
+      let shouldReschedule = true;
 
-              // 640px provides significantly better details for small/distant QR codes than 480px
-              const maxScanWidth = 640; 
-              const displayWidth = video.videoWidth;
-              const displayHeight = video.videoHeight;
-              
-              let scanWidth = displayWidth;
-              let scanHeight = displayHeight;
-              if (displayWidth > maxScanWidth) {
-                const ratio = maxScanWidth / displayWidth;
-                scanWidth = maxScanWidth;
-                scanHeight = displayHeight * ratio;
-              }
+      try {
+        if (videoRef.current && videoRef.current.readyState >= 2) {
+          const now = Date.now();
+          if (now - lastScanTime >= scanInterval) {
+            const video = videoRef.current;
+            const canvas = canvasRef.current;
+            
+            // Safeguard: Ensure camera/video has valid track dimensions before processing
+            if (canvas && video.videoWidth > 0 && video.videoHeight > 0) {
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              if (ctx) {
+                lastScanTime = now;
 
-              // Resize canvas only if dimensions changed
-              if (canvas.width !== scanWidth || canvas.height !== scanHeight) {
-                canvas.width = scanWidth;
-                canvas.height = scanHeight;
-              }
+                // 640px provides significantly better details for small/distant QR codes than 480px
+                const maxScanWidth = 640; 
+                const displayWidth = video.videoWidth;
+                const displayHeight = video.videoHeight;
+                
+                // Floor the dimensions to prevent floating point coordinates in getImageData/drawImage
+                let scanWidth = Math.floor(displayWidth);
+                let scanHeight = Math.floor(displayHeight);
+                if (displayWidth > maxScanWidth) {
+                  const ratio = maxScanWidth / displayWidth;
+                  scanWidth = maxScanWidth;
+                  scanHeight = Math.floor(displayHeight * ratio);
+                }
 
-              ctx.drawImage(video, 0, 0, scanWidth, scanHeight);
+                // Resize canvas only if dimensions changed
+                if (canvas.width !== scanWidth || canvas.height !== scanHeight) {
+                  canvas.width = scanWidth;
+                  canvas.height = scanHeight;
+                }
 
-              const imageData = ctx.getImageData(0, 0, scanWidth, scanHeight);
-              const code = jsQR(imageData.data, imageData.width, imageData.height, {
-                inversionAttempts: 'attemptBoth',
-              });
+                // Apply GPU-accelerated filter preprocessing to maximize QR recognition speed 
+                // in low lighting/shadows and when the camera is held at an angle (rotated/tilted).
+                if ('filter' in ctx) {
+                  ctx.filter = 'brightness(1.15) contrast(1.45) grayscale(1)';
+                }
+                
+                ctx.drawImage(video, 0, 0, scanWidth, scanHeight);
 
-              if (code && code.data) {
-                onScanRef.current(code.data);
-                // Pause scanning temporarily to let the user see the result/avoid repeat alerts
-                setTimeout(() => {
-                  if (isMounted) {
-                    requestAnimationFrameId = requestAnimationFrame(tick);
-                  }
-                }, 1500);
-                return;
+                // Reset filter to avoid caching issues on next draws
+                if ('filter' in ctx) {
+                  ctx.filter = 'none';
+                }
+
+                const imageData = ctx.getImageData(0, 0, scanWidth, scanHeight);
+                const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                  inversionAttempts: 'attemptBoth',
+                });
+
+                if (code && code.data) {
+                  onScanRef.current(code.data);
+                  shouldReschedule = false; // Stop scheduling tick temporarily
+                  
+                  // Pause scanning temporarily to let the user see the result/avoid repeat alerts
+                  setTimeout(() => {
+                    if (isMounted) {
+                      requestAnimationFrameId = requestAnimationFrame(tick);
+                    }
+                  }, 1500);
+                }
               }
             }
           }
         }
-      }
-      
-      if (isMounted) {
-        requestAnimationFrameId = requestAnimationFrame(tick);
+      } catch (err) {
+        console.error('Error during QR scanning tick:', err);
+      } finally {
+        if (isMounted && shouldReschedule) {
+          requestAnimationFrameId = requestAnimationFrame(tick);
+        }
       }
     };
 

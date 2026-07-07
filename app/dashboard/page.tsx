@@ -534,7 +534,7 @@ export default function DashboardPage() {
                                     <div className="col-span-3 p-4 rounded-xl bg-slate-50 border border-slate-100 flex flex-col items-center mt-2">
                                       <p className="text-slate-500 font-bold mb-3">Label QR Code (Bisa Dicetak)</p>
                                       <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                                        <QRCodeSVG value={order.id} size={120} />
+                                        <QRCodeSVG value={order.id} size={120} includeMargin={true} />
                                       </div>
                                       <p className="text-slate-400 text-xs mt-3 text-center">Tempelkan QR ini di plastik/tas laundry pelanggan</p>
                                     </div>
